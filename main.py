@@ -18,6 +18,9 @@ ENTRY = (
 )
 
 
+EXPECTED_CHARS = 142
+
+
 def validate(text):
     if not isinstance(text, str):
         raise ValueError("entry must be a string")
@@ -25,9 +28,18 @@ def validate(text):
         raise ValueError("entry must be a single line")
     if not text.strip():
         raise ValueError("entry must not be only whitespace")
+    # Control characters would break the single-line text gate even
+    # without a newline, so refuse them outright.
+    bad = [ch for ch in text if ord(ch) < 32 or ord(ch) == 127]
+    if bad:
+        raise ValueError(f"entry contains control characters: {bad!r}")
     count = len(text)
     if count < 1 or count > 160:
         raise ValueError(f"entry must be 1-160 characters, got {count}")
+    if count != EXPECTED_CHARS:
+        raise ValueError(
+            f"entry drifted from the pinned {EXPECTED_CHARS} characters, got {count}"
+        )
     # Must encode cleanly as UTF-8 for the gate.
     text.encode("utf-8")
     return count
@@ -59,8 +71,11 @@ def write_entry(output_dir):
 
 
 def main(argv):
+    if len(argv) > 2:
+        raise ValueError("usage: main.py [output-dir]")
     output_dir = argv[1] if len(argv) > 1 else "/output"
-    write_entry(output_dir)
+    target = write_entry(output_dir)
+    print(f"entry.txt ready: {target} | {EXPECTED_CHARS} chars | single line")
     return 0
 
 
